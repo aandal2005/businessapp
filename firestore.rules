@@ -1,0 +1,304 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'aandalpriya94@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPhone(val) {
+      return val is string && val.size() >= 7 && val.size() <= 20 && val.matches('^[+0-9\\-\\s()]{7,20}$');
+    }
+
+    function isValidWhatsapp(val) {
+      return val is string && val.size() >= 7 && val.size() <= 18 && val.matches('^[0-9]{7,18}$');
+    }
+
+    function isValidRefCode(val) {
+      return val is string && val.size() >= 4 && val.size() <= 24 && val.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidImageUrl(val) {
+      return val is string && val.size() >= 5 && val.size() <= 500 && val.matches('^(https://|/src/assets/images/).+$');
+    }
+
+    function isValidAdminUser(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidShopSettings(data) {
+      return data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 120 &&
+        data.shortName is string && data.shortName.size() >= 2 && data.shortName.size() <= 40 &&
+        data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 80 &&
+        (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 180)) &&
+        isValidPhone(data.phone) &&
+        isValidWhatsapp(data.whatsapp) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 300 &&
+        data.hours is string && data.hours.size() >= 2 && data.hours.size() <= 160 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 100)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceItem(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.category in ['photo_studio', 'cable_tv', 'e_sevai'] &&
+        data.price is number && data.price >= 0 && data.price <= 1000000 &&
+        data.unit is string && data.unit.size() <= 40 &&
+        data.description is string && data.description.size() <= 400 &&
+        (!('details' in data) || (data.details is string && data.details.size() <= 600)) &&
+        data.active is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+        data.category in ['general', 'photo_studio', 'cable_tv', 'e_sevai'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.category in ['wedding', 'birthday', 'studio', 'prints'] &&
+        isValidImageUrl(data.imageUrl) &&
+        data.caption is string && data.caption.size() <= 300 &&
+        data.featured is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return isValidRefCode(data.referenceCode) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        isValidPhone(data.phone) &&
+        data.serviceType is string && data.serviceType.size() >= 2 && data.serviceType.size() <= 100 &&
+        isValidDateString(data.preferredDate) &&
+        data.preferredSlot is string && data.preferredSlot.size() >= 2 && data.preferredSlot.size() <= 60 &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return isValidRefCode(data.referenceCode) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        isValidPhone(data.phone) &&
+        data.category in ['photo_studio', 'cable_tv', 'e_sevai', 'general'] &&
+        data.requirement is string && data.requirement.size() >= 3 && data.requirement.size() <= 800 &&
+        data.applicationNumber is string && data.applicationNumber.size() <= 80 &&
+        data.status in ['new', 'in_progress', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComplaint(data) {
+      return isValidRefCode(data.referenceCode) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        isValidPhone(data.phone) &&
+        data.boxNumber is string && data.boxNumber.size() <= 60 &&
+        data.address is string && data.address.size() <= 250 &&
+        data.issueType in ['no_signal', 'set_top_box', 'audio_video', 'channel_missing', 'billing', 'relocation', 'new_connection'] &&
+        data.description is string && data.description.size() >= 3 && data.description.size() <= 600 &&
+        data.status in ['open', 'assigned', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Admin allowlist: strictly admin-only
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().keys().hasAll(['email', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'displayName', 'createdAt']) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(uid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName']) &&
+        isAdmin();
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Public shop settings (single config doc 'shop')
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'shop';
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) &&
+        settingId == 'shop' &&
+        isValidShopSettings(incoming()) &&
+        incoming().keys().hasAll(['businessName', 'shortName', 'ownerName', 'phone', 'whatsapp', 'address', 'hours', 'latitude', 'longitude', 'updatedAt']) &&
+        incoming().keys().hasOnly(['businessName', 'shortName', 'ownerName', 'tagline', 'phone', 'whatsapp', 'email', 'address', 'hours', 'latitude', 'longitude', 'upiId', 'updatedAt']) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(settingId) &&
+        settingId == 'shop' &&
+        isValidShopSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'shortName', 'ownerName', 'tagline', 'phone', 'whatsapp', 'email', 'address', 'hours', 'latitude', 'longitude', 'upiId', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Public service catalog & Cable TV packages
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(serviceId) &&
+        isValidServiceItem(incoming()) &&
+        incoming().keys().hasAll(['name', 'category', 'price', 'unit', 'description', 'active', 'sortOrder', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'category', 'price', 'unit', 'description', 'details', 'active', 'sortOrder', 'updatedAt']) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(serviceId) &&
+        isValidServiceItem(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'price', 'unit', 'description', 'details', 'active', 'sortOrder', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Announcements: public sees active only; admin sees all
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().keys().hasAll(['title', 'message', 'category', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'message', 'category', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'category', 'active', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // Public photo gallery metadata
+    match /galleryItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.imageUrl is string;
+      allow create: if isValidId(itemId) &&
+        isValidGalleryItem(incoming()) &&
+        incoming().keys().hasAll(['title', 'category', 'imageUrl', 'caption', 'featured', 'createdAt']) &&
+        incoming().keys().hasOnly(['title', 'category', 'imageUrl', 'caption', 'featured', 'createdAt']) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(itemId) &&
+        isValidGalleryItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'imageUrl', 'caption', 'featured']) &&
+        isAdmin();
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // Photography appointment bookings: public create, admin-only read/update/delete
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().keys().hasAll(['referenceCode', 'customerName', 'phone', 'serviceType', 'preferredDate', 'preferredSlot', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['referenceCode', 'customerName', 'phone', 'serviceType', 'preferredDate', 'preferredSlot', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'preferredDate', 'preferredSlot', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(appointmentId) && isAdmin();
+    }
+
+    // Customer enquiries & E-Sevai status requests: public create, admin-only read/update/delete
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().keys().hasAll(['referenceCode', 'customerName', 'phone', 'category', 'requirement', 'applicationNumber', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['referenceCode', 'customerName', 'phone', 'category', 'requirement', 'applicationNumber', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'requirement', 'applicationNumber', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    // Cable TV complaints: public create, admin-only read/update/delete
+    match /complaints/{complaintId} {
+      allow get: if isValidId(complaintId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(complaintId) &&
+        isValidComplaint(incoming()) &&
+        incoming().keys().hasAll(['referenceCode', 'customerName', 'phone', 'boxNumber', 'address', 'issueType', 'description', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['referenceCode', 'customerName', 'phone', 'boxNumber', 'address', 'issueType', 'description', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(complaintId) &&
+        isValidComplaint(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'description', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(complaintId) && isAdmin();
+    }
+  }
+}

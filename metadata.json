@@ -1,0 +1,6 @@
+{
+  "name": "Raja Photos & Videos, Cable TV & E-Sevai Centre",
+  "description": "Local photography and video studio, digital Cable TV connections and support, and E-Sevai citizen service centre with online booking, live price list, enquiries, shop map, and admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
